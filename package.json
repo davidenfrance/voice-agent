@@ -1,0 +1,18 @@
+{
+  "name": "pater-familias-voice-agent",
+  "version": "1.0.0",
+  "description": "LiveKit voice agent worker for Eternal Pater Familias",
+  "main": "worker.ts",
+  "type": "module",
+  "scripts": {
+    "start": "tsx worker.ts"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@livekit/agents": "^1.0.40",
+    "@livekit/agents-plugin-xai": "^1.0.40",
+    "tsx": "^4.19.2"
+  }
+}
