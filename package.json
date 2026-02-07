@@ -5,7 +5,8 @@
   "main": "worker.ts",
   "type": "module",
   "scripts": {
-    "start": "tsx worker.ts"
+    "start": "node --loader tsx worker.ts",
+    "dev": "tsx watch worker.ts"
   },
   "engines": {
     "node": ">=18.0.0"

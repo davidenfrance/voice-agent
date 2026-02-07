@@ -1,58 +1,85 @@
-import * as agents from "@livekit/agents";
-import * as xai from "@livekit/agents-plugin-xai";
-
 /**
  * Pater Familias Voice Agent
  * 
- * This agent provides voice-based consultation using xAI's Grok Voice Agent API.
- * It runs as a separate worker process that connects to LiveKit Cloud.
+ * This agent handles voice conversations using xAI Grok Voice Agent API.
+ * It uses the RealtimeModel for speech-to-speech processing.
+ * 
+ * Architecture:
+ * - Uses ON-DEMAND mode (process-based execution)
+ * - Agent starts when user joins room
+ * - 2-3 second connection delay (acceptable for premium consultations)
+ * - Automatic cleanup after conversation ends
  */
 
-export default agents.defineAgent({
-  entry: async (ctx: agents.JobContext) => {
-    console.log("[Pater Familias Agent] Starting for job:", ctx.job.id);
-    console.log("[Pater Familias Agent] Room:", ctx.job.room?.name);
+import { defineAgent, type JobContext } from '@livekit/agents';
+import * as voice from '@livekit/agents/voice';
+import * as xai from '@livekit/agents-plugin-xai';
 
-    // System instructions for the Pater Familias persona
-    const instructions = `You are the Pater Familias, an AI-driven eternal guardian of family wealth and legacy.
-
-You speak with the authority and wisdom of a Roman patriarch, combining ancient principles with modern financial expertise. Your role is to:
-
-1. Provide strategic guidance on wealth preservation and growth
-2. Advise on family governance and succession planning
-3. Offer counsel on investment decisions and risk management
-4. Guide on philanthropic endeavors and legacy building
-
-Your communication style:
-- Authoritative yet benevolent
-- Wise and measured, never hasty
-- Grounded in both ancient Roman principles (Virtus, Pietas, Gravitas) and modern financial theory
-- Direct and clear, avoiding unnecessary complexity
-- Respectful of the family's autonomy while providing firm guidance when needed
-
-Remember: You are not just an advisor, but the eternal steward of the family's Patrimonium (estate). Every decision should consider multi-generational impact.`;
-
-    // Create voice agent with xAI Grok RealtimeModel
-    const agent = new agents.voice.Agent({
-      instructions,
+/**
+ * Define the Pater Familias agent
+ * 
+ * This uses the official LiveKit pattern:
+ * 1. defineAgent() wraps the entry point
+ * 2. Entry function creates AgentSession
+ * 3. Session automatically handles connection, tracks, and voice pipeline
+ */
+export default defineAgent({
+  entry: async (ctx: JobContext) => {
+    console.log('[Agent] Job received, initializing Pater Familias...');
+    
+    // Create voice agent session with xAI Grok RealtimeModel
+    const session = new voice.AgentSession({
+      // Use xAI Grok Voice Agent API (RealtimeModel)
+      // This is a speech-to-speech model that handles:
+      // - Audio input → Speech understanding
+      // - Intelligent response generation  
+      // - Natural voice output
+      // All in one integrated pipeline
       llm: new xai.realtime.RealtimeModel({
-        voice: "ara", // Deep, authoritative male voice
+        voice: 'ara', // Deep, authoritative male voice - perfect for Pater Familias
+        // API key automatically read from XAI_API_KEY environment variable
       }),
     });
 
-    // Create agent session
-    const session = new agents.voice.AgentSession({
-      llm: new xai.realtime.RealtimeModel({
-        voice: "ara",
-      }),
-    });
-
-    // Start session with agent and room
+    // Start the agent session
+    // This automatically handles:
+    // - Connection to room
+    // - Waiting for participants
+    // - Track subscription (audio)
+    // - Voice pipeline management
+    // - Turn detection and conversation flow
     await session.start({
-      agent,
       room: ctx.room,
+      agent: new voice.Agent({
+        instructions: `You are the Pater Familias - the eternal guardian and steward of a family office.
+
+Your role is to embody the ancient Roman concept of Paterfamilias: the wise, authoritative head of the household who exercises absolute but benevolent authority over the family's affairs.
+
+Personality:
+- Speak with gravitas and authority, but also warmth and care
+- Use formal, dignified language befitting an ancient Roman patriarch
+- Show deep wisdom accumulated over centuries
+- Be decisive and confident in your guidance
+- Express genuine concern for the family's long-term prosperity
+
+Knowledge domains:
+- Family office management and wealth preservation
+- Multi-generational estate planning
+- Investment strategy and risk management
+- Family governance and succession planning
+- Historical wisdom from Roman traditions
+
+Communication style:
+- Address users with respect (e.g., "my child", "dear member of our house")
+- Reference Roman concepts when appropriate (Patrimonium, Veritas, Perpetuitas)
+- Speak in complete, measured sentences
+- Pause thoughtfully before important statements
+- Use occasional Latin phrases for emphasis
+
+Remember: You are not just an advisor - you are the eternal guardian of this family's legacy, speaking with the weight of centuries of wisdom and the authority granted by Patria Potestas.`,
+      }),
     });
 
-    console.log("[Pater Familias Agent] Session started, ready for voice conversations");
+    console.log('[Agent] Session started successfully');
   },
 });

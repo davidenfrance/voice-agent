@@ -1,53 +1,92 @@
 #!/usr/bin/env node
 /**
- * LiveKit Agent Worker
+ * Pater Familias Voice Agent Worker
  * 
- * This is the entry point for the voice agent worker that connects to LiveKit Cloud.
- * It should be deployed separately to a cloud service (Railway, Render, Heroku, etc.)
+ * This worker connects to LiveKit Cloud and handles voice conversations
+ * using xAI Grok Voice Agent API (RealtimeModel).
  * 
- * Environment variables required:
- * - LIVEKIT_URL: LiveKit server URL (e.g., wss://your-project.livekit.cloud)
- * - LIVEKIT_API_KEY: LiveKit API key
- * - LIVEKIT_API_SECRET: LiveKit API secret
- * - XAI_API_KEY: xAI API key for Grok Voice Agent
+ * The LiveKit Node.js agents framework uses a CLI-based pattern:
+ * - Agent logic is defined in a separate file (livekitAgent.ts)
+ * - The worker spawns the CLI command: `agents start livekitAgent.ts`
+ * - Environment variables provide credentials
  */
 
-import * as agents from "@livekit/agents";
-import { fileURLToPath } from "url";
-import path from "path";
+import { spawn } from 'child_process';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-// Get environment variables
-const LIVEKIT_URL = process.env.LIVEKIT_URL;
-const LIVEKIT_API_KEY = process.env.LIVEKIT_API_KEY;
-const LIVEKIT_API_SECRET = process.env.LIVEKIT_API_SECRET;
-const XAI_API_KEY = process.env.XAI_API_KEY;
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Validate required environment variables
-if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET || !XAI_API_KEY) {
-  console.error("[Agent Worker] Missing required environment variables:");
-  if (!LIVEKIT_URL) console.error("  - LIVEKIT_URL");
-  if (!LIVEKIT_API_KEY) console.error("  - LIVEKIT_API_KEY");
-  if (!LIVEKIT_API_SECRET) console.error("  - LIVEKIT_API_SECRET");
-  if (!XAI_API_KEY) console.error("  - XAI_API_KEY");
+const requiredEnvVars = [
+  'LIVEKIT_URL',
+  'LIVEKIT_API_KEY',
+  'LIVEKIT_API_SECRET',
+  'XAI_API_KEY'
+];
+
+const missingVars = requiredEnvVars.filter(varName => !process.env[varName]);
+if (missingVars.length > 0) {
+  console.error('[Agent Worker] ERROR: Missing required environment variables:');
+  missingVars.forEach(varName => console.error(`  - ${varName}`));
+  console.error('\nPlease set these variables in Railway dashboard or .env file');
   process.exit(1);
 }
 
-console.log("[Agent Worker] Starting Pater Familias agent worker...");
-console.log("[Agent Worker] Connecting to:", LIVEKIT_URL);
+console.log('[Agent Worker] Starting Pater Familias agent worker...');
+console.log(`[Agent Worker] Connecting to: ${process.env.LIVEKIT_URL}`);
 
-// Get the agent file path
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const agentPath = path.join(__dirname, "livekitAgent.js"); // .js because it will be compiled
+// Path to the agent definition file
+const agentPath = path.join(__dirname, 'livekitAgent.ts');
 
-// Run the agent worker
-agents.cli.runApp(
-  new agents.ServerOptions({
-    agent: agentPath,
-    wsURL: LIVEKIT_URL,
-    apiKey: LIVEKIT_API_KEY,
-    apiSecret: LIVEKIT_API_SECRET,
-  })
+// Spawn the LiveKit agents CLI command
+// This is the correct pattern for Node.js agents framework
+const agentProcess = spawn(
+  'npx',
+  [
+    'agents',
+    'start',
+    agentPath,
+    '--log-level', 'info'
+  ],
+  {
+    stdio: 'inherit', // Forward all output to parent process
+    env: {
+      ...process.env,
+      // Ensure environment variables are passed through
+      LIVEKIT_URL: process.env.LIVEKIT_URL,
+      LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY,
+      LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET,
+      XAI_API_KEY: process.env.XAI_API_KEY,
+    }
+  }
 );
 
-console.log("[Agent Worker] Agent worker initialized and ready for connections");
+// Handle process termination
+agentProcess.on('exit', (code, signal) => {
+  if (code !== null) {
+    console.log(`[Agent Worker] Process exited with code ${code}`);
+    process.exit(code);
+  } else if (signal !== null) {
+    console.log(`[Agent Worker] Process killed with signal ${signal}`);
+    process.exit(1);
+  }
+});
+
+// Handle errors
+agentProcess.on('error', (error) => {
+  console.error('[Agent Worker] Failed to start agent process:', error);
+  process.exit(1);
+});
+
+// Handle graceful shutdown
+process.on('SIGINT', () => {
+  console.log('[Agent Worker] Received SIGINT, shutting down...');
+  agentProcess.kill('SIGINT');
+});
+
+process.on('SIGTERM', () => {
+  console.log('[Agent Worker] Received SIGTERM, shutting down...');
+  agentProcess.kill('SIGTERM');
+});

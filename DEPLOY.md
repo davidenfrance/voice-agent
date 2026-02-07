@@ -72,9 +72,11 @@ XAI_API_KEY=xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
    - Click on the latest deployment
    - View logs - you should see:
      ```
-     [LiveKit Worker] Starting Pater Familias agent worker...
+     [Agent Worker] Starting Pater Familias agent worker...
+     [Agent Worker] Connecting to: wss://your-project.livekit.cloud
      registered worker
      ```
+   - If you see the CLI help menu instead, the deployment failed - contact support
 
 2. **Test Voice Conversation**
    - Go to your Eternal Family Office website
@@ -96,12 +98,16 @@ XAI_API_KEY=xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 **Check logs for:**
 - "registered worker" - means agent connected successfully
-- "received job request" - means agent is handling a conversation
+- "[Agent] Job received" - means agent is handling a conversation
 
-**If you don't see these:**
+**If you see the CLI help menu:**
+This means the worker is using the wrong startup pattern. This should be fixed in the latest version.
+
+**If you don't see "registered worker":**
 1. Verify all environment variables are set correctly
-2. Check LiveKit credentials are valid
-3. Ensure xAI API key is active
+2. Check LiveKit credentials are valid (test in LiveKit dashboard)
+3. Ensure xAI API key is active (test in xAI console)
+4. Check Railway logs for specific error messages
 
 ### Agent Crashes
 
